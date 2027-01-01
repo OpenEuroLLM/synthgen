@@ -204,6 +204,58 @@ Output JSON only, no commentary, no code fences:
 {{"score": <integer 0-10>, "reason": "<one sentence>"}}"""
 
 
+JUDGE_RESPONSE_ONLY_PROMPT = """\
+You are a strict quality filter for multilingual instruction-tuning data. You are
+fluent in {lang_name} and knowledgeable about {country}. Only the highest-quality
+examples should be kept; low-quality data harms training.
+
+The INSTRUCTION below is FIXED: it comes from an existing dataset and is not being
+judged. Do NOT score the task type, its difficulty, how realistic it is, or the
+language of the instruction. Score ONLY the RESPONSE: how well it answers this
+instruction, in {lang_name}.
+
+Give ONE score, 0 to 10, by the SEVERITY of the single WORST problem in the
+RESPONSE (do NOT count flaws):
+  9-10  Excellent — fluent, natural, correct, genuinely useful. Tiny nits are ok.
+  7-8   Good — solid and usable; only MINOR issues (a little generic, a small
+        stylistic slip, one typo, heavy but natural loanwords).
+  5-6   Fair — usable but clearly imperfect: a shallow explanation or one small
+        factual imprecision.
+  3-4   Weak — a real problem that limits usefulness: a partly-off or thin answer.
+  1-2   Poor — a clearly wrong or incoherent part of the answer.
+  0     Unusable — the response is in the wrong language or script entirely, or a
+        wholly wrong/empty answer.
+
+A single small blemish — a lone typo, one garbled word, natural loanwords, or
+phonetic transliteration — should cost only a point or two; never floor an
+otherwise-excellent response for one such blemish. If the instruction itself is
+not written in {lang_name} (a bare formula, code, or a list of numbers), the
+response must still be in {lang_name}.
+
+{lang_note}
+
+Example ({lang_name}, {country}):
+Instruction:
+{instruction}
+
+Response:
+{response}
+
+Output JSON only, no commentary, no code fences:
+{{"score": <integer 0-10>, "reason": "<one sentence>"}}"""
+
+
+def judge_response_only_prompt(*, lang_name: str, country: str, instruction: str,
+                               response: str) -> str:
+    """Response-only variant of the production judge (transfer ablation, parallel-prompt
+    arm): the instruction is fixed by design, so the disqualifying-task rules of
+    JUDGE_QUALITY_PROMPT are dropped and only the response is scored."""
+    return JUDGE_RESPONSE_ONLY_PROMPT.format(
+        lang_name=lang_name, country=country,
+        instruction=instruction, response=response,
+        lang_note=_judge_lang_note(lang_name))
+
+
 def judge_quality_prompt(*, lang_name: str, country: str, instruction: str,
                          response: str) -> str:
     return JUDGE_QUALITY_PROMPT.format(

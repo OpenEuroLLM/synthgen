@@ -102,8 +102,13 @@ def _load_rows(mode: str, path: Path) -> list[dict]:
 
 def _messages_for(mode: str, row: dict) -> list[dict]:
     if mode == "judge":
-        from synthgen.localized.prompts import judge_quality_prompt
-        content = judge_quality_prompt(
+        import os
+        from synthgen.localized.prompts import judge_quality_prompt, judge_response_only_prompt
+        # SYNTHGEN_JUDGE_PROMPT=response-only: score the response only (fixed-prompt
+        # arms); default is the production prompt, which also judges the task.
+        builder = (judge_response_only_prompt if os.environ.get("SYNTHGEN_JUDGE_PROMPT") == "response-only"
+                   else judge_quality_prompt)
+        content = builder(
             lang_name=LANGUAGES_PHASE3[row["lang"]], country=LANG_COUNTRY[row["lang"]],
             instruction=row["instruction"], response=row["response"])
         return [{"role": "user", "content": content}]
